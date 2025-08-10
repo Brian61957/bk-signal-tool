@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BK Signal Tool — Market Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000600;
+    --panel:#031007;
+    --neon:#00ff66;
+    --muted:rgba(0,255,102,0.12);
+    --glass: rgba(255,255,255,0.02);
+    --accent:#7affb3;
+    --good:#18a75a;
+    --warn:#d4a200;
+    --bad:#a30000;
+    --slide-duration: 360ms;
+    --tap: 14px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#000,#001200);color:var(--neon);font-family:"Share Tech Mono",monospace;-webkit-font-smoothing:antialiased}
+  a{color:var(--neon)}
+  .wrap{max-width:1180px;margin:18px auto;padding:18px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .logo{width:64px;height:64px;border-radius:8px;background:linear-gradient(135deg,#003300,#00ff66);display:flex;align-items:center;justify-content:center;color:#001;font-weight:900}
+  h1{margin:0;font-size:20px}
+  .subtitle{color:rgba(170,255,150,0.6);font-size:12px}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .field{background:rgba(0,0,0,0.35);border:1px solid var(--muted);padding:10px;border-radius:10px;color:var(--neon);min-width:140px;font-size:15px}
+  select.field, input.field{font-family:inherit;color:var(--neon);background:transparent;border:0;outline:none}
+  .btn{background:linear-gradient(90deg,#00ff77,#00b36b);border:0;padding:12px 16px;border-radius:10px;color:#001;font-weight:800;cursor:pointer;font-size:15px;min-width:120px}
+  .ghost{background:transparent;border:1px solid rgba(0,255,102,0.06);padding:10px 12px;border-radius:10px;color:var(--neon);cursor:pointer;font-size:15px}
+  .grid{display:grid;grid-template-columns:320px 1fr;gap:14px;margin-top:16px}
+  @media(max-width:920px){ .grid{grid-template-columns:1fr} .logo{width:48px;height:48px} }
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.01),rgba(255,255,255,0.01));padding:14px;border-radius:12px;border:1px solid rgba(0,255,102,0.03)}
+  label{display:block;color:var(--neon);font-size:13px;margin-top:8px}
+  .small{font-size:13px;color:rgba(170,255,150,0.6)}
+  canvas{width:100%!important;height:220px!important;background:transparent;border-radius:6px}
+  .resultBox{background:rgba(0,0,0,0.55);border:1px solid rgba(0,255,102,0.04);padding:12px;border-radius:10px;min-height:96px;position:relative;overflow:hidden}
+  .typed {white-space:pre-wrap; font-family:inherit; color:var(--accent); font-size:14px; line-height:1.5}
+  .cursor {display:inline-block;width:8px;height:20px;background:var(--neon);margin-left:8px;vertical-align:middle;animation:blink 1s steps(2,start) infinite}
+  @keyframes blink { 50% { opacity:0 } }
+  .debug-toggle{position:fixed;right:18px;bottom:18px;background:rgba(0,0,0,0.6);border:1px solid rgba(0,255,102,0.06);padding:10px 12px;border-radius:10px;cursor:pointer;color:var(--neon);z-index:60}
+  .debug-panel{position:fixed;right:18px;bottom:68px;width:460px;max-height:420px;background:#001100;border-radius:8px;padding:10px;border:1px solid rgba(0,255,102,0.06);display:none;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,0.7);z-index:59}
+  .status{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .dot{width:12px;height:12px;border-radius:50%;background:#a30000;box-shadow:0 0 8px rgba(163,0,0,0.12)}
+  .log{font-family:monospace;font-size:12px;line-height:1.4;color:var(--neon)}
+  .matrix{font-family:monospace;font-size:11px;color:#00ff66;opacity:0.06;position:absolute;left:0;top:0;pointer-events:none}
+  .footer{margin-top:14px;color:rgba(170,255,150,0.35);font-size:12px;text-align:center}
+  .meter{height:12px;background:rgba(255,255,255,0.02);border-radius:8px;overflow:hidden}
+  .meterFill{height:100%;background:linear-gradient(90deg,#00ff66,#00b36b);width:0%;transition:width 700ms ease, background-color 500ms ease}
+  .muted { color:rgba(170,255,150,0.45);font-size:12px }
+  .tip { margin-top:10px;padding:10px;border-radius:8px;background:rgba(0,0,0,0.45);opacity:0;transform:translateY(6px);transition:opacity .35s ease, transform .35s ease; font-size:13px }
+  .tip.show{opacity:1;transform:translateY(0);}
+  .tip.good{border:1px solid rgba(24,167,90,0.12);color:var(--good)}
+  .tip.warn{border:1px solid rgba(212,162,0,0.12);color:var(--warn)}
+  .tip.bad{border:1px solid rgba(163,0,0,0.12);color:var(--bad)}
+  .terminal { background: #020700; padding:10px; border-radius:6px; border:1px solid rgba(0,255,102,0.04); color:var(--neon); font-family:monospace; font-size:12px; max-height:180px; overflow:auto; white-space:pre-wrap }
+
+/* Collapsible left panel toggle */
+  .leftCollapsible { transition: transform var(--slide-duration) ease, opacity var(--slide-duration) ease; transform-origin: left center; }
+  .leftHidden { transform: translateX(-18px) scale(0.98); opacity:0.01; pointer-events:none; }
+  .resultsPanel { max-height: 0; overflow: hidden; transition: max-height var(--slide-duration) ease, padding var(--slide-duration) ease; padding:0 12px; border-radius:8px }
+  .resultsPanel.open { max-height: 420px; padding:12px; }
+  .toolbar { display:flex; gap:8px; align-items:center; margin-top:8px }
+  .smallBtn { background: transparent; border:1px solid rgba(255,255,255,0.04); color:var(--neon); padding:8px 10px; border-radius:8px; cursor:pointer; font-size:13px }
+  .copyBtn { background: linear-gradient(90deg,#ffd166,#ff8ab6); color:#001; font-weight:800 }
+  /* TOKEN SCREEN overlay */
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,rgba(0,0,0,0.8),rgba(0,0,0,0.9)); z-index:100; transition:opacity .25s ease; }
+  .tokenBox { width:92%; max-width:520px; background:linear-gradient(180deg,#021205,#03220f); border-radius:12px; padding:22px; border:1px solid rgba(0,255,102,0.06); box-shadow:0 12px 40px rgba(0,0,0,0.7); text-align:center; color:var(--neon) }
+  .tokenBox h2{margin:0 0 8px 0}
+  .tokenInput{width:100%; font-size:15px; padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,0.04); background:transparent; color:var(--neon)}
+  .tokenActions{display:flex;gap:10px;justify-content:center;margin-top:12px}
+  .bigBtn{padding:12px 18px;border-radius:10px;font-weight:800}
+  .faded { opacity:0.04; pointer-events:none; transition:opacity .2s ease }
+
+  /* prominent summary styling */
+  #signalSummary{font-size:24px; letter-spacing:0.02em}
+  .signalBuy{color:var(--good); text-shadow:0 6px 30px rgba(24,167,90,0.08)}
+  .signalSell{color:var(--bad); text-shadow:0 6px 30px rgba(163,0,0,0.08)}
+</style>
+</head>
+<body>
+  <!-- OVERLAY TOKEN SCREEN -->
+  <div id="tokenOverlay" class="overlay" aria-hidden="false">
+    <div class="tokenBox" role="dialog" aria-labelledby="tokenTitle">
+      <div style="display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:8px">
+        <div class="logo" style="width:56px;height:56px">BK</div>
+        <div style="text-align:left">
+          <h2 id="tokenTitle">BK Signal Tool — Enter Token</h2>
+          <div class="small" style="opacity:0.78">Paste your Deriv API token (demo or real). Use demo token to preview features.</div>
+        </div>
+      </div>
+      <input id="tokenEntry" class="tokenInput" placeholder="Paste API token (e.g. — contains word demo for demo mode)" />
+      <div class="tokenActions">
+        <button id="acceptToken" class="btn bigBtn">Accept & Open Tool</button>
+        <button id="useDemoToken" class="ghost bigBtn">Use Demo</button>
+      </div>
+      <div class="small" style="margin-top:10px;color:rgba(170,255,150,0.45)">
+        We never send your token anywhere — it's stored in your browser only. To connect with email/password use Deriv's site (tokens are recommended).
+      </div>
+    </div>
+  </div>
+
+  <div id="mainWrap" class="wrap">
+    <div class="top">
+      <div style="display:flex;gap:12px;align-items:center">
+        <div class="logo">BK</div>
+        <div>
+          <h1>BK Market Analysis — Signals</h1>
+          <div class="subtitle">Analysis-only — generates signals to feed your bot. Use demo token for testing.</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="card" style="display:flex;gap:8px;align-items:center;padding:8px">
+          <div style="display:flex;flex-direction:column">
+            <label class="small">App ID</label>
+            <input id="appIdInput" class="field" type="text" value="1089" />
+          </div>
+          <div style="display:flex;flex-direction:column">
+            <label class="small">Token</label>
+            <input id="tokenInput" class="field" type="text" placeholder="Paste Deriv token (demo or real)" style="width:260px"/>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button id="connectBtn" class="btn">Connect</button>
+            <button id="demoBtn" class="ghost">Use Demo</button>
+          </div>
+          <div style="display:flex;align-items:center;margin-left:8px">
+            <button id="toggleLeft" class="smallBtn" title="Collapse controls">⇤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- left -->
+      <div class="card leftCollapsible" id="leftPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div><strong class="small">Controls</strong></div>
+          <div id="connStatus" class="muted">Not connected</div>
+        </div>
+
+        <label class="small">Strategy</label>
+        <select id="strategySelect" class="field">
+          <option value="evenOdd">Even / Odd</option>
+          <option value="overUnder">Over / Under</option>
+          <option value="matchesDiffers">Matches / Differs</option>
+          <option value="riseFall">Rise / Fall</option>
+        </select>
+
+        <label class="small">Volatility Market</label>
+        <select id="volatilitySelect" class="field">
+          <option value="auto">Auto Select Market</option>
+          <option value="R_10">Volatility 10 Index</option>
+          <option value="R_10_1S">Volatility 10 (1s)</option>
+          <option value="R_25">Volatility 25 Index</option>
+          <option value="R_25_1S">Volatility 25 (1s)</option>
+          <option value="R_50">Volatility 50 Index</option>
+          <option value="R_50_1S">Volatility 50 (1s)</option>
+          <option value="R_75">Volatility 75 Index</option>
+          <option value="R_75_1S">Volatility 75 (1s)</option>
+          <option value="R_100">Volatility 100 Index</option>
+          <option value="R_100_1S">Volatility 100 (1s)</option>
+        </select>
+
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button id="startBtn" class="btn ghost" disabled>Start Analysis</button>
+          <button id="stopBtn" class="ghost" disabled>Stop</button>
+        </div>
+
+        <label class="small" style="margin-top:12px">Webhook (optional)</label>
+        <input id="webhookInput" class="field" type="text" placeholder="https://your-bot.example/webhook" />
+
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button id="exportCsv" class="ghost">Export CSV</button>
+          <button id="sendWebhook" class="btn">Send Last Result</button>
+          <button id="copyResult" class="smallBtn copyBtn" title="Copy last analysis">Copy Result</button>
+        </div>
+
+        <div style="margin-top:12px" class="small">
+          Tip: Use demo token for testing. This tool <strong>does not</strong> place trades — it generates signals for your bot.
+        </div>
+      </div>
+
+      <!-- right -->
+      <div>
+        <div class="card" style="position:relative;overflow:hidden">
+          <div class="matrix" id="matrixBG"></div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start">
+            <div>
+              <div class="small">Top Signal</div>
+              <div id="signalSummary" style="font-size:22px;font-weight:900" aria-live="polite">—</div>
+              <div class="muted" id="signalDetail">—</div>
+            </div>
+            <div style="text-align:right">
+              <div class="small">Market</div>
+              <div id="marketLabel" style="font-weight:800">—</div>
+              <div class="small" style="margin-top:8px">Last analyzed</div>
+              <div id="lastLabel">—</div>
+            </div>
+          </div>
+
+          <div style="margin-top:10px" class="toolbar">
+            <button id="toggleResults" class="smallBtn">Show Results Panel</button>
+            <div style="flex:1"></div>
+            <div class="small">Ticks: <span id="chartCount">0</span></div>
+            <button id="changeTokenBtn" class="smallBtn" style="margin-left:8px">Change Token</button>
+          </div>
+
+          <div id="resultsPanel" class="resultsPanel">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div class="small">Analysis Output</div>
+              <div class="small">Confidence</div>
+            </div>
+            <div class="resultBox" style="margin-top:8px">
+              <div id="analysisText" class="typed">No analysis yet.</div><div class="cursor" id="cursorEl"></div>
+              <div style="margin-top:12px"><div class="meter"><div id="confMeter" class="meterFill"></div></div></div>
+              <div id="proTip" class="tip" role="status"></div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:8px;align-items:center">
+              <button id="copyPanelBtn" class="smallBtn">Copy Panel</button>
+              <button id="downloadCsvPanel" class="smallBtn">Download CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px;padding:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="small">Live Price (last ticks)</div>
+            <div class="small">Chart</div>
+          </div>
+          <canvas id="priceChart"></canvas>
+          <div style="margin-top:10px" class="small">RSI</div>
+          <canvas id="rsiChart"></canvas>
+        </div>
+
+        <div class="card" style="margin-top:12px;padding:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="small">Raw JSON log</div>
+            <div class="small">Debug</div>
+          </div>
+          <pre id="jsonLog" class="muted" style="height:160px;overflow:auto;margin-top:8px">No messages yet.</pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Made with 🔥 — BK Signal Tool</div>
+  </div>
+
+  <div class="debug-toggle" id="debugToggle">Show Console</div>
+  <div class="debug-panel" id="debugPanel">
+    <div class="status"><div class="dot" id="statusDot"></div><div id="statusText">Disconnected</div></div>
+    <div id="debugLog" class="log terminal"></div>
+  </div>
+
+  <!-- sounds -->
+  <audio id="scanTone" preload="auto"><source src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg" type="audio/ogg"></audio>
+  <audio id="doneTone" preload="auto"><source src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg" type="audio/ogg"></audio>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+  (function(){
+    // UI refs
+    const tokenOverlay = document.getElementById('tokenOverlay');
+    const tokenEntry = document.getElementById('tokenEntry');
+    const acceptToken = document.getElementById('acceptToken');
+    const useDemoToken = document.getElementById('useDemoToken');
+    const changeTokenBtn = document.getElementById('changeTokenBtn');
+
+    const DEFAULT_APP_IDS = ['1089','16929','11780'];
+    const appIdInput = document.getElementById('appIdInput');
+    const tokenInput = document.getElementById('tokenInput');
+    const connectBtn = document.getElementById('connectBtn');
+    const demoBtn = document.getElementById('demoBtn');
+    const connStatus = document.getElementById('connStatus');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+
+    const strategySelect = document.getElementById('strategySelect');
+    const volatilitySelect = document.getElementById('volatilitySelect');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const webhookInput = document.getElementById('webhookInput');
+    const exportCsv = document.getElementById('exportCsv');
+    const sendWebhook = document.getElementById('sendWebhook');
+    const copyResult = document.getElementById('copyResult');
+    const copyPanelBtn = document.getElementById('copyPanelBtn');
+    const downloadCsvPanel = document.getElementById('downloadCsvPanel');
+
+    const jsonLog = document.getElementById('jsonLog');
+    const debugLogEl = document.getElementById('debugLog');
+    const debugToggle = document.getElementById('debugToggle');
+    const debugPanel = document.getElementById('debugPanel');
+    const analysisTextEl = document.getElementById('analysisText');
+    const confMeter = document.getElementById('confMeter');
+    const signalSummary = document.getElementById('signalSummary');
+    const signalDetail = document.getElementById('signalDetail');
+    const marketLabel = document.getElementById('marketLabel');
+    const lastLabel = document.getElementById('lastLabel');
+    const chartCount = document.getElementById('chartCount');
+    const cursorEl = document.getElementById('cursorEl');
+    const matrixBG = document.getElementById('matrixBG');
+    const scanTone = document.getElementById('scanTone');
+    const doneTone = document.getElementById('doneTone');
+    const proTip = document.getElementById('proTip');
+    const resultsPanel = document.getElementById('resultsPanel');
+    const toggleResults = document.getElementById('toggleResults');
+    const leftPanel = document.getElementById('leftPanel');
+    const toggleLeft = document.getElementById('toggleLeft');
+
+    const priceCanvas = document.getElementById('priceChart').getContext('2d');
+    const rsiCanvas = document.getElementById('rsiChart').getContext('2d');
+
+    // state
+    let WS = null;
+    let appIdIndex = 0;
+    let reconnectAttempts = 0;
+    let manualDisconnect = false;
+    let tickBuffer = []; // {quote, epoch}
+    let lastAnalysis = null;
+    let running = false;
+    let tickSubscriptionId = null;
+    let tickSubscriptionSymbol = null;
+    let priceChart = null;
+    let rsiChart = null;
+    const debugMsgs = [];
+
+    // helpers
+    function pushDebug(msg){
+      const t = new Date().toLocaleTimeString();
+      const line = '[' + t + '] ' + msg;
+      debugMsgs.push(line);
+      if (debugMsgs.length > 160) debugMsgs.shift();
+      debugLogEl.textContent = debugMsgs.join('\n');
+      debugLogEl.scrollTop = debugLogEl.scrollHeight;
+    }
+    function appendJsonLog(s){
+      const t = new Date().toLocaleTimeString();
+      jsonLog.textContent = '[' + t + '] ' + s + '\n' + jsonLog.textContent;
+      const lines = jsonLog.textContent.split('\n').slice(0, 1200);
+      jsonLog.textContent = lines.join('\n');
+    }
+    function setStatus(label, color){
+      connStatus.textContent = label;
+      statusText.textContent = label;
+      statusDot.style.background = color;
+      pushDebug('Status: ' + label);
+    }
+    function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+
+    // charts
+    function makeCharts(){
+      priceChart = new Chart(priceCanvas, {
+        type: 'line',
+        data: { labels: [], datasets: [
+          { label:'Price', data:[], borderColor:'#00ff66', borderWidth:1.8, pointRadius:0, fill:false },
+          { label:'SMA14', data:[], borderColor:'#ffd166', borderWidth:1, pointRadius:0, borderDash:[4,4], fill:false }
+        ]},
+        options: { animation:false, responsive:true, maintainAspectRatio:false, scales:{ x:{ display:false }, y:{ grid:{ color:'rgba(255,255,255,0.03)' } } }, plugins:{ legend:{ display:true } } }
+      });
+      rsiChart = new Chart(rsiCanvas, {
+        type:'line',
+        data:{ labels:[], datasets:[{ label:'RSI', data:[], borderColor:'#b67eff', borderWidth:1.4, pointRadius:0, fill:false }] },
+        options:{ animation:false, responsive:true, maintainAspectRatio:false, scales:{ x:{ display:false }, y:{ min:0, max:100, grid:{ color:'rgba(255,255,255,0.03)' } } }, plugins:{ legend:{ display:true } } }
+      });
+    }
+    function updateCharts(){
+      const prices = tickBuffer.map(t => t.quote);
+      const labels = prices.map((_,i) => i+1);
+      const sma = computeSMAArray(prices, 14);
+      const rsi = computeRSIArray(prices, 14);
+      if (!priceChart || !rsiChart) return;
+      priceChart.data.labels = labels;
+      priceChart.data.datasets[0].data = prices;
+      priceChart.data.datasets[1].data = sma;
+      priceChart.update();
+      rsiChart.data.labels = labels;
+      rsiChart.data.datasets[0].data = rsi;
+      rsiChart.update();
+      chartCount.textContent = String(prices.length);
+    }
+
+    // indicators
+    function computeSMAArray(values, period){
+      if (!values || values.length === 0) return [];
+      var out = [];
+      for (var i = 0; i < values.length; i++){
+        if (i + 1 < period){ out.push(null); continue; }
+        var sum = 0;
+        for (var j = i + 1 - period; j <= i; j++){ sum += values[j]; }
+        out.push(sum / period);
+      }
+      return out;
+    }
+    function computeRSIArray(values, period){
+      if (!values || values.length <= 1) return values.map(() => null);
+      var gains = [], losses = [];
+      for (var i = 1; i < values.length; i++){
+        var d = values[i] - values[i - 1];
+        gains.push(d > 0 ? d : 0);
+        losses.push(d < 0 ? Math.abs(d) : 0);
+      }
+      if (gains.length < period) return Array(values.length).fill(null);
+      var avgGain = 0, avgLoss = 0;
+      for (var k = 0; k < period; k++){ avgGain += gains[k]; avgLoss += losses[k]; }
+      avgGain /= period; avgLoss /= period;
+      var out = Array(period).fill(null);
+      var rs = avgLoss === 0 ? 100 : (avgGain / avgLoss);
+      out.push(100 - (100 / (1 + rs)));
+      for (var m = period; m < gains.length; m++){
+        avgGain = ((avgGain * (period - 1)) + gains[m]) / period;
+        avgLoss = ((avgLoss * (period - 1)) + losses[m]) / period;
+        rs = avgLoss === 0 ? 100 : (avgGain / avgLoss);
+        out.push(100 - (100 / (1 + rs)));
+      }
+      var pad = values.length - out.length;
+      if (pad > 0) { out = Array(pad).fill(null).concat(out); }
+      return out;
+    }
+
+    // ticks
+    function pushTick(tick){
+      if (typeof tick.quote !== 'number' || isNaN(tick.quote)) return;
+      tickBuffer.push(tick);
+      if (tickBuffer.length > 400) { tickBuffer = tickBuffer.slice(tickBuffer.length - 400); }
+      updateCharts();
+    }
+
+    // helpers for UI typing and prominent signal
+    function setProminentSignal(summaryText, payload){
+      // put typed text in analysis box and big summary
+      const summaryEl = signalSummary;
+      // color by keywords (rise/fall/Even/Odd/Over/Under)
+      const textLower = String(summaryText).toLowerCase();
+      summaryEl.className = '';
+      if (textLower.includes('rise') || textLower.includes('over') || textLower.includes('even') || textLower.includes('buy')) summaryEl.classList.add('signalBuy');
+      if (textLower.includes('fall') || textLower.includes('under') || textLower.includes('odd') || textLower.includes('sell')) summaryEl.classList.add('signalSell');
+      summaryEl.textContent = summaryText;
+      // detail area
+      signalDetail.textContent = payload ? JSON.stringify(payload) : '—';
+    }
+
+    // analysis utils
+    function lastIntegerDigit(q){ var n = Math.floor(q); return Math.abs(n % 10); }
+    function lastDecimalDigit(q){ var d = Math.floor((q * 100) % 10); return isNaN(d) ? 0 : Math.abs(d); }
+    function prettyMarket(sym){
+      if (!sym) return '—';
+      if (sym === 'auto') return 'Auto-selected';
+      var map = {'R_10':'Volatility 10','R_10_1S':'Volatility 10 (1s)','R_25':'Volatility 25','R_25_1S':'Volatility 25 (1s)','R_50':'Volatility 50','R_50_1S':'Volatility 50 (1s)','R_75':'Volatility 75','R_75_1S':'Volatility 75 (1s)','R_100':'Volatility 100','R_100_1S':'Volatility 100 (1s)'};
+      return map[sym] || sym;
+    }
+
+    // Main analysis (same logic but improved messaging for insufficient data)
+    function computeAnalysis(strategy, market){
+      var window = tickBuffer.slice(-60); // analysis window
+      var now = new Date();
+      if (!window || window.length < 8){
+        // improved message for clients: explain how tool operates and show a demo hint
+        var hint = [
+          prettyMarket(market) + ' — Insufficient data',
+          'Not enough live ticks collected to produce a reliable signal.',
+          'Why: the tool needs at least 8 recent ticks (recommended 30–60) to analyze patterns and indicators.',
+          'What to do: ensure you are connected (Connect), or use a demo token to preview behavior.',
+          'If you need an instant preview, we can run demo-mode sampling.'
+        ];
+        return { text: hint.join('\n'), summary:'Insufficient data', payload:{have_ticks: window.length || 0}, confidence:0 };
+      }
+
+      // noise filter
+      var prices = window.map(t => t.quote);
+      var mean = prices.reduce((a,b)=>a+b,0)/prices.length;
+      var sd = Math.sqrt(prices.map(p => Math.pow(p-mean,2)).reduce((a,b)=>a+b,0)/prices.length);
+      if (sd > 0) {
+        var filtered = window.filter(t => Math.abs(t.quote-mean) <= 2.5*sd);
+        if (filtered.length >= Math.max(8, Math.floor(window.length * 0.6))) {
+          window = filtered;
+          prices = window.map(t => t.quote);
+        }
+      }
+
+      // Even / Odd
+      if (strategy === 'evenOdd'){
+        var ev = 0, od = 0;
+        for (var i = 0; i < window.length; i++){ var d = lastIntegerDigit(window[i].quote); if ((d % 2) === 0) ev++; else od++; }
+        var total = ev + od || 1;
+        var evPct = Math.round((ev / total) * 10000) / 100; var odPct = Math.round((od / total) * 10000) / 100;
+        var sma = computeSMAArray(prices, 6);
+        var smaLatest = sma[sma.length-1] || null;
+        var priceLatest = prices[prices.length-1];
+        var trendBoost = 0;
+        if (smaLatest !== null && typeof smaLatest === 'number') {
+          if ((ev > od && priceLatest > smaLatest) || (od > ev && priceLatest < smaLatest)) trendBoost = 8;
+        }
+        var base = Math.max(evPct, odPct);
+        var conf = clamp(Math.round(base + trendBoost), 0, 99);
+        var pick = ev > od ? 'Even' : (od > ev ? 'Odd' : 'Even (tie)');
+        var lines = [prettyMarket(market) + ' — Even/Odd analysis','Analysis complete','Top pick: ' + pick,'Even: ' + evPct + '%  Odd: ' + odPct + '%  (based on ' + total + ' ticks)','Confidence: ' + conf + '%','Time: ' + now.toLocaleTimeString()];
+        return {text:lines.join('\n'), summary:pick, payload:{even_pct:evPct, odd_pct:odPct, total:total}, confidence:conf};
+      }
+
+      // Matches / Differs
+      if (strategy === 'matchesDiffers'){
+        var freq = Array(10).fill(0);
+        for (var k = 0; k < window.length; k++){ freq[lastDecimalDigit(window[k].quote)]++; }
+        var topIdx = 0, topVal = freq[0];
+        for (var m = 1; m < freq.length; m++){ if (freq[m] > topVal) { topVal = freq[m]; topIdx = m; } }
+        var topPct = Math.round((topVal / window.length) * 10000) / 100;
+        var conf = clamp(Math.round(topPct), 0, 99);
+        var total = window.length;
+        var entropy = 0;
+        for (var n = 0; n < freq.length; n++){ if (freq[n] > 0) { var p = freq[n]/total; entropy -= p * Math.log2(p); } }
+        if (entropy < 2.5) conf = clamp(conf + 6, 0, 99);
+        var lines2 = [prettyMarket(market) + ' — Matches/Differs','Analysis complete','Most frequent last decimal: ' + topIdx + ' (' + topPct + '% )','Confidence: ' + conf + '%','Time: ' + now.toLocaleTimeString()];
+        return {text:lines2.join('\n'), summary: topIdx + ' (' + topPct + '%)', payload:{top:topIdx, pct:topPct, counts:freq}, confidence:conf};
+      }
+
+      // Over / Under
+      if (strategy === 'overUnder'){
+        var over = 0, under = 0;
+        for (var p = 0; p < window.length; p++){ var d3 = lastIntegerDigit(window[p].quote); if (d3 >= 5) over++; else under++; }
+        var total3 = over + under || 1; var overPct = Math.round((over / total3) * 10000) / 100; var underPct = Math.round((under / total3) * 10000) / 100;
+        var pick3 = over > under ? 'Over' : (under > over ? 'Under' : 'Tie');
+        var conf = clamp(Math.round(Math.max(overPct, underPct)), 0, 99);
+        var rsi = computeRSIArray(prices, 14);
+        var rsiLast = rsi[rsi.length-1] || null;
+        if (rsiLast !== null){
+          if (pick3 === 'Over' && rsiLast > 60) conf = clamp(conf + 7, 0, 99);
+          if (pick3 === 'Under' && rsiLast < 40) conf = clamp(conf + 7, 0, 99);
+        }
+        var lines3 = [prettyMarket(market) + ' — Over/Under','Analysis complete','Top pick: ' + pick3,'Over: ' + overPct + '%  Under: ' + underPct + '%  (based on ' + total3 + ' ticks)','Confidence: ' + conf + '%','Time: ' + now.toLocaleTimeString()];
+        return {text:lines3.join('\n'), summary:pick3, payload:{over_pct:overPct, under_pct:underPct, total:total3}, confidence:conf};
+      }
+
+      // Rise / Fall
+      if (strategy === 'riseFall'){
+        var n = window.length;
+        if (n < 6) return {text:prettyMarket(market) + ' — Rise/Fall\nNot enough data.\nTime: ' + now.toLocaleTimeString(), summary:'Insufficient', payload:null, confidence:0};
+        var sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+        for (var i4 = 0; i4 < n; i4++){ var x = i4; var y = window[i4].quote; sumX += x; sumY += y; sumXY += x*y; sumXX += x*x; }
+        var denom = (n * sumXX - sumX * sumX) || 1;
+        var slope = (n * sumXY - sumX * sumY) / denom;
+        var quotes = window.map(t => t.quote);
+        var rangeVal = Math.max.apply(null, quotes) - Math.min.apply(null, quotes) || 1;
+        var rawConf = Math.min(99, Math.round(Math.abs(slope) / rangeVal * 10000) / 100 || 20);
+        var sma = computeSMAArray(prices, 8);
+        var smaLatest = sma[sma.length-1] || null;
+        if (smaLatest !== null){
+          if ((slope > 0 && prices[prices.length-1] > smaLatest) || (slope < 0 && prices[prices.length-1] < smaLatest)) rawConf = clamp(rawConf + 8, 0, 99);
+        }
+        var dir = slope > 0 ? 'rise' : (slope < 0 ? 'fall' : 'flat');
+        var lines4 = [prettyMarket(market) + ' — Rise/Fall','Analysis complete','Market likely to ' + dir,'Slope: ' + Number(slope).toFixed(6) + '  Confidence: ' + rawConf + '%','Time: ' + now.toLocaleTimeString()];
+        return {text:lines4.join('\n'), summary:dir + ' (' + rawConf + '%)', payload:{direction:dir, slope:slope, confidence:rawConf}, confidence:rawConf};
+      }
+
+      return {text:'Unknown strategy', summary:'None', payload:null, confidence:0};
+    }
+
+    // typing UI
+    function typeToResult(text, cb){
+      analysisTextEl.textContent = '';
+      var i = 0;
+      cursorEl.style.display = 'inline-block';
+      function frame(){
+        if (i < text.length){
+          analysisTextEl.textContent += text.charAt(i);
+          i++;
+          setTimeout(frame, 10);
+        } else {
+          if (cb) cb();
+        }
+      }
+      frame();
+    }
+
+    // CSV & webhook
+    function exportCSV(){
+      if (!lastAnalysis) { alert('No result to export'); return; }
+      var rows = [];
+      rows.push(['timestamp', lastAnalysis.timestamp]);
+      rows.push(['strategy', lastAnalysis.strategy]);
+      rows.push(['market', lastAnalysis.market]);
+      rows.push(['summary', lastAnalysis.summary]);
+      if (lastAnalysis.payload){
+        for (var k in lastAnalysis.payload){ if (Object.prototype.hasOwnProperty.call(lastAnalysis.payload,k)) rows.push([k, JSON.stringify(lastAnalysis.payload[k])]); }
+      }
+      rows.push([]);
+      rows.push(['tick_time','quote']);
+      for (var i = 0; i < tickBuffer.length; i++){
+        rows.push([new Date(tickBuffer[i].epoch * 1000).toISOString(), String(tickBuffer[i].quote)]);
+      }
+      var csv = rows.map(function(r){ return r.map(function(c){ return '"' + String(c).replace(/"/g,'""') + '"'; }).join(','); }).join('\n');
+      var blob = new Blob([csv], {type:'text/csv'});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = 'bk_analysis_' + Date.now() + '.csv'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    async function sendWebhookNow(){
+      if (!lastAnalysis) { alert('No result to send'); return; }
+      var url = webhookInput.value.trim();
+      if (!url){ alert('Enter webhook URL'); return; }
+      sendWebhook.disabled = true;
+      try {
+        var resp = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(lastAnalysis) });
+        if (resp.ok) { alert('Webhook sent (' + resp.status + ')'); pushDebug('Webhook sent: ' + resp.status); } else { alert('Webhook responded: ' + resp.status); pushDebug('Webhook resp: ' + resp.status); }
+      } catch (e) {
+        alert('Webhook failed: ' + (e && e.message ? e.message : 'error'));
+        pushDebug('Webhook error');
+      }
+      sendWebhook.disabled = false;
+    }
+
+    // WebSocket handling (same as before)
+    function wsUrlFor(appId){ return 'wss://ws.binaryws.com/websockets/v3?app_id=' + encodeURIComponent(String(appId)); }
+    function tryNextAppId(token){
+      appIdIndex = (appIdIndex + 1) % DEFAULT_APP_IDS.length;
+      var next = DEFAULT_APP_IDS[appIdIndex];
+      appIdInput.value = next;
+      pushDebug('Switching to fallback App ID: ' + next);
+      connectWebsocket(token, true);
+    }
+    function scheduleReconnect(token){
+      reconnectAttempts++;
+      var delay = Math.min(30000, Math.floor(800 * Math.pow(1.7, Math.min(reconnectAttempts,12))));
+      setStatus('Reconnecting in ' + Math.round(delay/1000) + 's', '#d4a200');
+      pushDebug('Reconnect scheduled in ' + Math.round(delay/1000) + 's');
+      setTimeout(function(){
+        if (!manualDisconnect) { connectWebsocket(token); }
+      }, delay);
+    }
+    function connectWebsocket(token, isFallback){
+      manualDisconnect = false;
+      if (WS){ try { WS.close(); } catch(e) {} WS = null; }
+      tickSubscriptionId = null; tickSubscriptionSymbol = null;
+      var desiredAppId = appIdInput.value.trim() || DEFAULT_APP_IDS[0];
+      var url = wsUrlFor(desiredAppId);
+      try {
+        WS = new WebSocket(url);
+      } catch (e) {
+        pushDebug('WS create failed: ' + (e && e.message ? e.message : String(e)));
+        setStatus('WS init failed', '#a30000');
+        setTimeout(function(){ tryNextAppId(token); }, 1200);
+        return;
+      }
+      setStatus('Connecting (' + desiredAppId + ')', '#d4a200');
+
+      WS.addEventListener('open', function(){
+        reconnectAttempts = 0;
+        pushDebug('WS open to ' + url);
+        if (token && token.trim()){
+          setStatus('Authorizing...', '#d4a200');
+          sendWs({ authorize: token.trim() });
+        } else {
+          setStatus('Connected (no token)', '#18a75a');
+          startBtn.disabled = false;
+        }
+      });
+
+      WS.addEventListener('message', function(ev){
+        var data; try { data = JSON.parse(ev.data); } catch(e){ pushDebug('Invalid JSON'); return; }
+        appendJsonLog(JSON.stringify(data));
+        if (data.error){ setStatus('API error', '#a30000'); pushDebug('API error: ' + (data.error.message || JSON.stringify(data.error))); return; }
+        if (data.msg_type === 'authorize' || data.authorize){
+          setStatus('Authorized', '#18a75a'); startBtn.disabled = false; pushDebug('Authorized');
+          try { localStorage.setItem('bk_token_v1', tokenInput.value.trim()); } catch(e){}
+          return;
+        }
+        if (data.subscription && data.subscription.id){
+          tickSubscriptionId = data.subscription.id;
+          if (data.subscription.request && data.subscription.request.ticks){ tickSubscriptionSymbol = data.subscription.request.ticks; }
+          pushDebug('Subscribed id=' + tickSubscriptionId + ' for ' + tickSubscriptionSymbol);
+          return;
+        }
+        if (data.msg_type === 'tick' || data.tick){
+          var t = data.tick || data;
+          var tick = { quote: Number(t.quote), epoch: Number(t.epoch) };
+          pushTick(tick);
+          if (statusText.textContent !== 'Receiving ticks') { setStatus('Receiving ticks', '#18a75a'); }
+          return;
+        }
+        if (data.msg_type === 'error' || data.error) {
+          pushDebug('Received error message - trying fallback App ID');
+          setTimeout(function(){ tryNextAppId(token); }, 800);
+        }
+      });
+
+      WS.addEventListener('close', function(){
+        pushDebug('WS closed');
+        if (!manualDisconnect){
+          scheduleReconnect(token);
+        } else {
+          setStatus('Disconnected', '#a30000');
+        }
+        startBtn.disabled = true; stopBtn.disabled = true;
+      });
+
+      WS.addEventListener('error', function(e){
+        pushDebug('WS error event');
+        setStatus('WS error', '#a30000');
+      });
+    }
+    function sendWs(obj){
+      if (!WS || WS.readyState !== 1) return;
+      try { WS.send(JSON.stringify(obj)); } catch(e){ pushDebug('send fail'); }
+    }
+    function subscribeTicks(symbol){
+      if (!WS || WS.readyState !== 1) return;
+      if (tickSubscriptionId){
+        try { WS.send(JSON.stringify({ forget: tickSubscriptionId })); } catch(e){ pushDebug('forget fail'); }
+        tickSubscriptionId = null; tickSubscriptionSymbol = null;
+      }
+      tickSubscriptionSymbol = symbol;
+      sendWs({ ticks: symbol, subscribe: 1 });
+    }
+
+    // Demo synthetic tick generator (for demo token)
+    function generateDemoTicks(n=60, base=1000, volatility=0.03){
+      tickBuffer = [];
+      const nowTs = Math.floor(Date.now()/1000);
+      let price = base;
+      for (let i=0;i<n;i++){
+        const change = (Math.random()-0.5) * volatility * base;
+        price = Math.max(0.0001, price + change);
+        tickBuffer.push({ quote: Number(price.toFixed(5)), epoch: nowTs - (n-i) });
+      }
+      updateCharts();
+    }
+
+    // Main flow: start analysis with demo fallback for insufficient data
+    function startAnalysis(){
+      if (running) return;
+      running = true;
+      startBtn.disabled = true; stopBtn.disabled = false;
+      try { scanTone.currentTime = 0; scanTone.play().catch(()=>{}); } catch(e){}
+      var market = volatilitySelect.value;
+      if (WS && WS.readyState === 1 && tokenInput.value.trim()){
+        if (market === 'auto'){
+          var picks = ['R_10','R_10_1S','R_25','R_25_1S','R_50','R_50_1S','R_75','R_75_1S','R_100','R_100_1S'];
+          var idx = Math.floor(Math.random() * picks.length);
+          market = picks[idx];
+        }
+        subscribeTicks(market);
+      }
+
+      pushDebug('Starting scan for ' + market + ' with strategy ' + strategySelect.value);
+      setTimeout(function(){
+        var res = computeAnalysis(strategySelect.value, market);
+        // if insufficient and token contains "demo" => generate demo ticks and recompute automatically
+        if (res.summary === 'Insufficient data' && (String(tokenInput.value || '').toLowerCase().includes('demo') || String(localStorage.getItem('bk_token_v1') || '').toLowerCase().includes('demo'))){
+          pushDebug('Insufficient live ticks — running demo sampling because demo token active');
+          generateDemoTicks(60, 1000 + Math.random()*200, 0.02);
+          res = computeAnalysis(strategySelect.value, market);
+        }
+
+        lastAnalysis = { timestamp: new Date().toISOString(), strategy: strategySelect.value, market: market, text: res.text, summary: res.summary, payload: res.payload, confidence: res.confidence || 0 };
+        try { doneTone.currentTime = 0; doneTone.play().catch(()=>{}); } catch(e){}
+        // typing and prominent summary
+        typeToResult(res.text, function(){ pushDebug('Analysis complete: ' + res.summary); });
+        setProminentSignal(res.summary || '—', res.payload);
+        marketLabel.textContent = prettyMarket(market);
+        lastLabel.textContent = new Date().toLocaleString();
+        var conf = clamp(Number(res.confidence) || 0, 0, 100);
+        confMeter.style.width = conf + '%';
+        if (conf >= 80) confMeter.style.background = 'linear-gradient(90deg,#18a75a,#00b36b)';
+        else if (conf >= 55) confMeter.style.background = 'linear-gradient(90deg,#d4a200,#ffb84d)';
+        else confMeter.style.background = 'linear-gradient(90deg,#a30000,#ff6b6b)';
+        showProTip(conf);
+        running = false;
+        startBtn.disabled = false; stopBtn.disabled = true;
+        try { scanTone.pause(); scanTone.currentTime = 0; } catch(e){}
+      }, 900 + (Math.random() * 700));
+    }
+
+    function stopAnalysis(){
+      running = false;
+      startBtn.disabled = false; stopBtn.disabled = true;
+      try { scanTone.pause(); scanTone.currentTime = 0; } catch(e){}
+      pushDebug('Analysis stopped by user');
+    }
+
+    // Tip logic
+    function showProTip(conf){
+      var el = proTip;
+      el.className = 'tip';
+      var text = 'Tip: For best results, only take trades when confidence ≥ 80%.';
+      if (conf >= 80){
+        el.classList.add('good'); el.textContent = 'Recommended: High confidence (' + conf + '%) — good condition. ' + text;
+      } else if (conf >= 55){
+        el.classList.add('warn'); el.textContent = 'Caution: Medium confidence (' + conf + '%). ' + text;
+      } else {
+        el.classList.add('bad'); el.textContent = 'Warning: Low confidence (' + conf + '%). Avoid automated entry. ' + text;
+      }
+      setTimeout(function(){ el.classList.add('show'); }, 20);
+    }
+
+    // matrix background
+    function startMatrix(){
+      var cols = 70; var rows = 22; var s = '';
+      for (var r = 0; r < rows; r++){
+        var line = '';
+        for (var c = 0; c < cols; c++){ line += Math.random() > 0.6 ? String(Math.floor(Math.random()*2)) : ' '; }
+        s += line + '\n';
+      }
+      matrixBG.textContent = s;
+    }
+
+    // extras
+    function copyLastResult(){
+      if (!lastAnalysis) { alert('No analysis to copy'); return; }
+      const text = JSON.stringify(lastAnalysis, null, 2);
+      navigator.clipboard?.writeText(text).then(()=>{ pushDebug('Result copied to clipboard'); alert('Result copied'); }).catch(()=>{ alert('Copy failed'); });
+    }
+    function copyPanelText(){
+      const t = analysisTextEl.textContent || 'No analysis';
+      navigator.clipboard?.writeText(t).then(()=>{ pushDebug('Panel copied'); alert('Panel copied'); }).catch(()=>{ alert('Copy failed'); });
+    }
+    function downloadCSVPanel(){ exportCSV(); }
+
+    // UI wiring
+    acceptToken.addEventListener('click', function(){
+      const v = tokenEntry.value.trim();
+      if (!v){ alert('Please paste a token or click Use Demo'); return; }
+      tokenInput.value = v;
+      try { localStorage.setItem('bk_token_v1', v); } catch(e){}
+      hideTokenOverlay();
+      connectWebsocket(tokenInput.value.trim(), false);
+    });
+    useDemoToken.addEventListener('click', function(){
+      const demo = '1 demo-token-do-not-use-in-prod';
+      tokenEntry.value = demo;
+      tokenInput.value = demo;
+      try { localStorage.setItem('bk_token_v1', demo); } catch(e){}
+      hideTokenOverlay();
+      connectWebsocket(demo, false);
+    });
+    changeTokenBtn.addEventListener('click', showTokenOverlay);
+
+    connectBtn.addEventListener('click', function(){
+      appIdIndex = 0;
+      reconnectAttempts = 0;
+      connectWebsocket(tokenInput.value.trim(), false);
+    });
+    demoBtn.addEventListener('click', function(){
+      tokenInput.value = '1 demo-token-do-not-use-in-prod';
+      connectBtn.click();
+    });
+    startBtn.addEventListener('click', startAnalysis);
+    stopBtn.addEventListener('click', stopAnalysis);
+    exportCsv.addEventListener('click', exportCSV);
+    sendWebhook.addEventListener('click', sendWebhookNow);
+    copyResult.addEventListener('click', copyLastResult);
+    copyPanelBtn.addEventListener('click', copyPanelText);
+    downloadCsvPanel.addEventListener('click', downloadCSVPanel);
+
+    debugToggle.addEventListener('click', function(){
+      if (debugPanel.style.display === 'block'){ debugPanel.style.display = 'none'; debugToggle.textContent = 'Show Console'; }
+      else { debugPanel.style.display = 'block'; debugToggle.textContent = 'Hide Console'; }
+    });
+
+    toggleResults.addEventListener('click', function(){
+      if (resultsPanel.classList.contains('open')){ resultsPanel.classList.remove('open'); toggleResults.textContent = 'Show Results Panel'; }
+      else { resultsPanel.classList.add('open'); toggleResults.textContent = 'Hide Results Panel'; }
+    });
+
+    toggleLeft.addEventListener('click', function(){
+      if (leftPanel.classList.contains('leftHidden')){ leftPanel.classList.remove('leftHidden'); toggleLeft.textContent = '⇤'; }
+      else { leftPanel.classList.add('leftHidden'); toggleLeft.textContent = '⇥'; }
+    });
+
+    window.addEventListener('beforeunload', function(){ try { if (WS) WS.close(); } catch(e) {} });
+
+    // token overlay functions
+    function hideTokenOverlay(){
+      tokenOverlay.style.opacity = 0; tokenOverlay.setAttribute('aria-hidden','true');
+      setTimeout(()=>{ tokenOverlay.style.display = 'none'; }, 260);
+      // reveal main layer if it was faded
+      document.getElementById('mainWrap').classList.remove('faded');
+    }
+    function showTokenOverlay(){
+      tokenOverlay.style.display = 'flex'; tokenOverlay.style.opacity = 1; tokenOverlay.setAttribute('aria-hidden','false');
+      document.getElementById('mainWrap').classList.add('faded');
+    }
+
+    // auto-connect and init
+    (function autoConnect(){
+      try { var savedToken = localStorage.getItem('bk_token_v1'); if (savedToken){ tokenInput.value = savedToken; tokenEntry.value = savedToken; hideTokenOverlay(); } } catch(e){}
+      try { var savedAppId = localStorage.getItem('bk_appid_v1'); if (savedAppId) appIdInput.value = savedAppId; } catch(e){}
+      startMatrix();
+      makeCharts();
+      // connect only if token already saved; otherwise overlay stays
+      if (tokenInput.value && tokenInput.value.trim()){
+        setTimeout(function(){ connectWebsocket(tokenInput.value.trim(), false); }, 600);
+        hideTokenOverlay();
+      } else {
+        // keep overlay visible
+        tokenOverlay.style.display = 'flex';
+      }
+    })();
+
+    // persist app id on change
+    appIdInput.addEventListener('change', function(){ try { localStorage.setItem('bk_appid_v1', appIdInput.value.trim()); } catch(e){} });
+
+    window.bk = { pushTick: pushTick, computeAnalysis: computeAnalysis, start: startAnalysis, stop: stopAnalysis, exportCSV: exportCSV };
+
+    // initial UI states
+    startBtn.disabled = true;
+    stopBtn.disabled = true;
+    setStatus('Initializing', '#d4a200');
+    pushDebug('BK Signal Tool ready');
+  })();
+  </script>
+</body>
+</html>
